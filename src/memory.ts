@@ -18,7 +18,8 @@ export interface MemoryItem {
   omitted_reason?: "unsafe_summary";
   unresolved_evidence?: boolean;
 }
-export type MemoryRememberOptions = Omit<RememberOptions, "space_uid" | "agent_id">;
+// memory.v1 has a closed schema and always waits for the vector, so it takes no `async_embed`.
+export type MemoryRememberOptions = Omit<RememberOptions, "space_uid" | "agent_id" | "async_embed">;
 export type MemoryRememberResponse = RememberResponse & MemoryEnvelope & { remember_instructions_error?: { code: string | null; retriable: boolean | null } | null };
 export interface MemoryForgetResponse extends MemoryEnvelope {
   uid: string; label: string; action: "preview" | "forgotten";

@@ -775,8 +775,10 @@ export class MindGraph {
   // ---- Memory (fast path) ----
 
   /**
-   * Store a small piece of text as a memory, synchronously. The node is
-   * BM25- and vector-searchable when this resolves (`searchable` says which).
+   * Store a small piece of text as a memory. It is searchable by text when
+   * this resolves. On MindGraph Cloud the call returns before the vector is
+   * stored, so search by meaning follows shortly after
+   * (`searchable.vector_pending`); pass `async_embed: false` to wait for it.
    * Pass `custom_id` to make re-sends an upsert of the same node.
    */
   async remember(text: string, options: RememberOptions = {}): Promise<RememberResponse> {
