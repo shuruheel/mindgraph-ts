@@ -662,6 +662,13 @@ export interface RememberOptions {
    * `reuse` (default) returns the existing node, `create` inserts anyway.
    */
   on_near_duplicate?: "reuse" | "create";
+  /**
+   * `false` waits until the vector is stored, so the memory is searchable by
+   * meaning when the call resolves. `true` returns once the text is stored;
+   * the vector follows in the background. Omitted, the server decides:
+   * MindGraph Cloud returns early.
+   */
+  async_embed?: boolean;
 }
 
 export interface RememberRequest extends RememberOptions {
@@ -678,8 +685,20 @@ export interface RememberResponse {
   space_uid: string;
   /** True when the vector was stored before this response. */
   embedded: boolean;
-  searchable: { bm25: boolean; vector: boolean };
+  /**
+   * `vector_pending`: the vector is not stored yet but is owed. With
+   * `vector: false` and no `vector_pending`, the server has no embedding
+   * provider. Absent on older servers.
+   */
+  searchable: { bm25: boolean; vector: boolean; vector_pending?: boolean };
+  /** Similar memories found by meaning. Empty when the `semantic` band did not run. */
   near_duplicates: unknown[];
+  /**
+   * Which duplicate checks ran before the write. A write that returns before
+   * its vector is stored skips `semantic`. Empty with a `custom_id`. Absent
+   * on older servers.
+   */
+  bands_evaluated?: Array<"exact" | "alias" | "semantic">;
   /** The Space's `remember_instructions`, if set. */
   remember_instructions: string | null;
 }
