@@ -6,6 +6,8 @@ name: CI
 # network. Its job is to make SDK<->server contract drift visible on every PR.
 
 on:
+  push:
+    branches: [main]
   pull_request:
 
 # Keep only the latest run for each PR; retain each repository's own suite.
@@ -16,6 +18,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -24,8 +27,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
-      - run: npm install
+      - run: npm ci
 
       - name: Lint (tsc --noEmit)
         run: npm run lint
