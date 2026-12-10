@@ -728,6 +728,21 @@ export interface ForgetResponse {
   edges_tombstoned?: number;
   /** Edge uids removed (or that would be); undo each with `/evolve restore_edge`. */
   edge_uids: string[];
+  /**
+   * Source passages the forget hides (or would hide on a dry run), and passages it keeps
+   * because the memory was extracted from more than 10 of them. Servers before
+   * mindgraph-rs #351 omit them.
+   */
+  source_passages_withheld?: number;
+  source_passages_kept?: number;
+  would_withhold_source_passages?: number;
+  would_keep_source_passages?: number;
+  /**
+   * Other live memories, among those the caller can see, that still hold this memory's
+   * label as an alias (at most 100); they are left as they are. Servers before
+   * mindgraph-rs #371 omit it.
+   */
+  aliases_kept?: number;
   undo: { node: string; edges: string };
 }
 
