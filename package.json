@@ -14,6 +14,7 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:offline": "vitest run src/offline.test.ts",
+    "test:canary": "vitest run src/canary.test.ts",
     "test:e2e": "vitest run src/integration.test.ts"
   },
   "keywords": [

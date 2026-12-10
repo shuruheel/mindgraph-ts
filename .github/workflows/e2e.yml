@@ -13,16 +13,28 @@ name: Live E2E (manual)
 #   - BASE_URL optionally overrides the endpoint (default api.mindgraph.cloud).
 
 on:
+  schedule:
+    # Nightly zero-leak 5-step synthetic canary against the dedicated test org.
+    - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
       base_url:
         description: 'API base URL (defaults to https://api.mindgraph.cloud)'
         required: false
         default: 'https://api.mindgraph.cloud'
+      suite:
+        description: 'Suite to run: canary (5-step zero-leak) or full (integration.test.ts)'
+        required: false
+        default: 'canary'
+        type: choice
+        options:
+          - canary
+          - full
 
 jobs:
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -31,10 +43,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
-      - run: npm install
+      - run: npm ci
 
-      - name: Live integration tests (mutates the dedicated test org)
+      - name: 5-step zero-leak canary
+        if: github.event_name == 'schedule' || inputs.suite != 'full'
+        run: npm run test:canary
+        env:
+          MINDGRAPH_CANARY: '1'
+          API_KEY: ${{ secrets.MINDGRAPH_TEST_ORG_API_KEY }}
+          MINDGRAPH_BASE_URL: ${{ inputs.base_url || 'https://api.mindgraph.cloud' }}
+
+      - name: Full live integration tests (manual only; mutates dedicated test org)
+        if: github.event_name == 'workflow_dispatch' && inputs.suite == 'full'
         run: npm run test:e2e
         env:
           MINDGRAPH_E2E: '1'
