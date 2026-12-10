@@ -25,6 +25,8 @@ export interface MemoryForgetResponse extends MemoryEnvelope {
   uid: string; label: string; action: "preview" | "forgotten";
   dry_run: boolean; cascade: boolean; edge_uids: string[];
   edges_tombstoned: number; would_tombstone_edges: number;
+  /** Other visible memories still holding this label as an alias (at most 100). Servers before mindgraph-rs #371 omit it. */
+  aliases_kept?: number;
   undo: { node: string };
 }
 export interface MemoryReadOptions { project_uid?: string; node_filter?: MemoryNodeFilter }
@@ -61,6 +63,7 @@ export class MemoryClient {
     return this.send<T>(operation, { ...options, scope: this.scope });
   }
   remember(text: string, options: MemoryRememberOptions = {}): Promise<MemoryRememberResponse> { return this.call("remember", { ...options, text }); }
+  /** Refused with `already_forgotten` (404) for a memory already forgotten, and `merged` (409) for one merged into another; see `MindGraphError.code`. */
   forget(target: ForgetTarget, options: { dry_run?: boolean; cascade?: false; reason?: string } = {}): Promise<MemoryForgetResponse> { return this.call("forget", { ...target, ...options }); }
   context(options: MemoryContextOptions): Promise<MemoryContextResponse> { return this.call("context", options); }
   profile(options: MemoryProfileOptions = {}): Promise<MemoryProfileResponse> { return this.call("profile", options); }

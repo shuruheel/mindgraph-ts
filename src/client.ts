@@ -789,6 +789,10 @@ export class MindGraph {
    * Reversibly remove a memory by `uid` or `custom_id` (tombstone plus its
    * connected edges). `dry_run: true` previews the affected edge uids first.
    * Undo with `restore(uid)` and `evolve({ action: "restore_edge", uid })`.
+   *
+   * Refusals, as `MindGraphError.code`: `already_forgotten` (404) when the memory is
+   * already forgotten (restore it to bring it back); `merged` (409) when it was merged
+   * into another memory (forget that one instead).
    */
   async forget(target: ForgetTarget, options: ForgetOptions = {}): Promise<ForgetResponse> {
     return this.post("/memory/forget", { ...target, ...options });
