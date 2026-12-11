@@ -11,6 +11,7 @@
  */
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { MindGraph } from "./client.js";
+import { canRetryRequest } from "./retry.js";
 import type { Job, OntologyProposal, OntologySchemaDetail } from "./index.js";
 import {
   CONTRACT,
@@ -1159,5 +1160,63 @@ describe("[B3] 503 retry honors Retry-After", () => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("recursive-Datalog wire methods", () => {
+  test("forage, paretoPaths, atmsSupport, detectCycles, thematicHighways, and include_forage forward exact wire shapes", async () => {
+    installFetchStub({ mode: "forage", items: [] });
+    const mg = newClient();
+    await mg.forage("Zephyr Harbor", { k: 8, occurred_before: "2026-09-01" });
+    expect(captured[0].url).toBe(`${BASE}/retrieve`);
+    expect(captured[0].body).toEqual({
+      action: "forage",
+      query: "Zephyr Harbor",
+      k: 8,
+      occurred_before: "2026-09-01",
+    });
+
+    await mg.retrieveContext({ query: "Zephyr Harbor", include_forage: false });
+    expect(captured[1].url).toBe(`${BASE}/retrieve/context`);
+    expect(captured[1].body).toMatchObject({ query: "Zephyr Harbor", include_forage: false });
+
+    await mg.paretoPaths("n-1", { end_uid: "n-2", max_hops: 4 });
+    expect(captured[2].url).toBe(`${BASE}/traverse`);
+    expect(captured[2].body).toEqual({
+      action: "pareto_paths",
+      start_uid: "n-1",
+      end_uid: "n-2",
+      max_hops: 4,
+    });
+
+    await mg.atmsSupport("n-1", { target_uids: ["n-2"], max_hops: 6 });
+    expect(captured[3].body).toEqual({
+      action: "atms_support",
+      start_uid: "n-1",
+      target_uids: ["n-2"],
+      max_hops: 6,
+    });
+
+    await mg.detectCycles("n-1", { edge_types: ["SUPERSEDES"], max_hops: 8 });
+    expect(captured[4].body).toEqual({
+      action: "cycles",
+      start_uid: "n-1",
+      edge_types: ["SUPERSEDES"],
+      max_hops: 8,
+    });
+
+    await mg.thematicHighways("n-1", { k: 5, max_distance: 0.45 });
+    expect(captured[5].body).toEqual({
+      action: "thematic_highways",
+      start_uid: "n-1",
+      k: 5,
+      max_distance: 0.45,
+    });
+
+    expect(canRetryRequest("POST", "/retrieve", captured[0].body)).toBe(true);
+    expect(canRetryRequest("POST", "/traverse", captured[2].body)).toBe(true);
+    expect(canRetryRequest("POST", "/traverse", captured[3].body)).toBe(true);
+    expect(canRetryRequest("POST", "/traverse", captured[4].body)).toBe(true);
+    expect(canRetryRequest("POST", "/traverse", captured[5].body)).toBe(true);
   });
 });

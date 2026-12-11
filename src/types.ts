@@ -893,7 +893,7 @@ export interface RetrieveRequest {
    * Retrieval action. Note: `"semantic"` requires a configured embedding
    * provider on the server; for semantic search use `retrieveContext()` instead.
    */
-  action: "text" | "semantic" | "hybrid" | "active_goals" | "open_questions" | "weak_claims" | "pending_approvals" | "unresolved_contradictions" | "merge_candidates" | "stale_derivations" | "curation_counts" | "preferences" | "layer" | "recent";
+  action: "text" | "semantic" | "hybrid" | "forage" | "active_goals" | "open_questions" | "weak_claims" | "pending_approvals" | "unresolved_contradictions" | "merge_candidates" | "stale_derivations" | "curation_counts" | "preferences" | "layer" | "recent";
   /**
    * Required for `"text"`, `"semantic"`, `"hybrid"`. Optional for
    * `"preferences"`: with a `query` you get topic-relevant preferences (the
@@ -944,12 +944,73 @@ export interface RetrieveRequest {
    * `"agent"`.
    */
   source?: "document" | "session" | "agent";
+  /** `forage` only: inhibit invalidated claims/derivations (default true). */
+  inhibit_invalidated?: boolean;
+  /** `forage` only: inhibit superseded nodes (default true). */
+  inhibit_superseded?: boolean;
+  /** `forage` only: cap on bridge entity degree (1..500). */
+  max_bridge_degree?: number;
+  /** `forage` only: minimum anchor score floor (0..100). */
+  min_anchor_score?: number;
+  /** `forage` only: HNSW associative distance cap (0..2). */
+  hnsw_max_dist?: number;
+  /** `forage` only: recorded-time upper bound (unix seconds). */
+  recorded_by?: number;
+  /** `forage` only: world-time upper bound (ISO-8601). */
+  occurred_before?: string;
+}
+
+export type ForageStopReason =
+  | "sufficient"
+  | "budget_reached"
+  | "insufficient_evidence";
+
+export interface ForageItem {
+  uid: string;
+  node_type: string;
+  label: string;
+  summary: string;
+  facet: string;
+  document_uid: string | null;
+  score: number;
+}
+
+export interface ForageResponse {
+  mode: "forage";
+  query: string;
+  stop_reason: ForageStopReason;
+  bridge_count: number;
+  inhibited_count: number;
+  returned_count: number;
+  items: ForageItem[];
+}
+
+export interface ForageLegSummary {
+  stop_reason?: ForageStopReason;
+  items_returned: number;
+  items_added: number;
+  items_promoted: number;
+  bridge_count: number;
+  inhibited_count: number;
+  skipped?: string;
 }
 
 export interface TraverseRequest {
-  action: "chain" | "neighborhood" | "path" | "subgraph" | "top_k_paths" | "epistemic_support";
+  action:
+    | "chain"
+    | "neighborhood"
+    | "path"
+    | "subgraph"
+    | "top_k_paths"
+    | "epistemic_support"
+    | "pareto_paths"
+    | "atms_support"
+    | "cycles"
+    | "thematic_highways";
   start_uid: string;
   end_uid?: string;
+  /** `atms_support` / `cycles`: additional target or seed UIDs (up to 50 total). */
+  target_uids?: string[];
   max_depth?: number;
   direction?: "outgoing" | "incoming" | "both";
   edge_types?: string[];
@@ -959,12 +1020,16 @@ export interface TraverseRequest {
   include_provenance?: boolean;
   /** Global distinct-node budget, including the seed (default 500). */
   max_nodes?: number;
-  /** `top_k_paths` / `epistemic_support`: number of chains/paths to return (default 3, cap 25). */
+  /** `top_k_paths` / `epistemic_support` / `thematic_highways`: result count cap. */
   k?: number;
-  /** `top_k_paths` (default 8, cap 16) / `epistemic_support` (default 6, cap 12): max edges per path. */
+  /** Max edges per path (`top_k_paths`, `epistemic_support`, `pareto_paths`, `atms_support`, `cycles`). */
   max_hops?: number;
   /** `top_k_paths` only: prune paths whose min-plus cost exceeds this. */
   max_cost?: number;
+  /** `pareto_paths` only: unix epoch seconds used to score staleness tiers. */
+  reference_time?: number;
+  /** `thematic_highways` only: maximum cosine distance in upper HNSW layers (default 0.55). */
+  max_distance?: number;
 }
 
 /** One result of the `top_k_paths` traverse action: the k-cheapest complete
@@ -1006,6 +1071,75 @@ export interface EpistemicSupportResponse {
   survival_status: SupportSurvivalStatus;
   score_semantics: "ranking_triage_not_bayesian_posterior";
   chains: EpistemicSupportChain[];
+}
+
+export interface ParetoFrontierNode {
+  node_uid: string;
+  label: string;
+  uncertainty_tier: number;
+  staleness_tier: number;
+  hub_dilution_tier: number;
+}
+
+export interface ParetoPathsResponse {
+  mode: "pareto_paths";
+  start_uid: string;
+  end_uid: string | null;
+  max_hops: number;
+  reference_time: number;
+  frontier: ParetoFrontierNode[];
+}
+
+export type AtmsSupportStatus = "supported" | "unsupported" | "truncated";
+
+export interface AtmsWitnessEnvironment {
+  assumption_uids: string[];
+  labels: string[];
+}
+
+export interface AtmsTargetSupport {
+  node_uid: string;
+  label: string;
+  status: AtmsSupportStatus;
+  witness_limit_reached: boolean;
+  minimal_witnesses: AtmsWitnessEnvironment[];
+}
+
+export interface AtmsSupportResponse {
+  mode: "atms_support";
+  start_uid: string;
+  target_uids: string[];
+  max_hops: number;
+  targets: AtmsTargetSupport[];
+}
+
+export interface RelationCycleComponent {
+  component_id: number;
+  node_uids: string[];
+  labels: string[];
+}
+
+export interface RelationCyclesResponse {
+  mode: "cycles";
+  start_uid: string;
+  seed_uids: string[];
+  max_hops: number;
+  cycles: RelationCycleComponent[];
+}
+
+export interface ThematicHighwayNeighbor {
+  node_uid: string;
+  label: string;
+  layer: number;
+  distance: number;
+}
+
+export interface ThematicHighwaysResponse {
+  mode: "thematic_highways";
+  start_uid: string;
+  k: number;
+  max_distance: number;
+  neighbors: ThematicHighwayNeighbor[];
 }
 
 export interface EvolveRequest {
@@ -1328,6 +1462,12 @@ export interface RetrieveContextRequest {
    */
   include_ledger?: boolean;
   /**
+   * Override the server's additive cross-tree foraging leg (`POST /retrieve/context`).
+   * Enabled by default on server >= 1.15; pass `false` to opt out or `true` to force execution
+   * and emit the `forage` telemetry block.
+   */
+  include_forage?: boolean;
+  /**
    * Bound each article's `content` to this many characters by query-aware
    * excerpting (default 6000; 0 = unlimited). The response flags `excerpted`.
    */
@@ -1539,6 +1679,8 @@ export interface RetrieveContextResponse {
    * result and the token to send on the session's next call.
    */
   working_set?: WorkingSetBlock;
+  /** Telemetry from the additive cross-tree foraging leg (present when `explain: true` or `include_forage: true`). */
+  forage?: ForageLegSummary;
 }
 
 /** One line of a working set's change list. */
