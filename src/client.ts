@@ -62,8 +62,13 @@ import type {
   GovernanceRequest,
   ExecutionRequest,
   RetrieveRequest,
+  ForageResponse,
   TraverseRequest,
   EpistemicSupportResponse,
+  ParetoPathsResponse,
+  AtmsSupportResponse,
+  RelationCyclesResponse,
+  ThematicHighwaysResponse,
   EvolveRequest,
   IngestChunkRequest,
   IngestChunkResponse,
@@ -1216,6 +1221,75 @@ export class MindGraph {
       start_uid: uid,
       ...(opts?.k !== undefined ? { k: opts.k } : {}),
       ...(opts?.max_hops !== undefined ? { max_hops: opts.max_hops } : {}),
+    });
+  }
+
+  /** Cross-tree recursive-Datalog memory foraging with Search-in-Recursion and native MMR. */
+  async forage(
+    query: string,
+    opts?: {
+      k?: number;
+      inhibit_invalidated?: boolean;
+      inhibit_superseded?: boolean;
+      max_bridge_degree?: number;
+      min_anchor_score?: number;
+      hnsw_max_dist?: number;
+      recorded_by?: number;
+      occurred_before?: string;
+    },
+  ): Promise<ForageResponse> {
+    return this.post("/retrieve", {
+      action: "forage",
+      query,
+      ...opts,
+    });
+  }
+
+  /** Multi-objective Pareto skyline reachability (`uncertainty × staleness × hub_dilution`). */
+  async paretoPaths(
+    uid: string,
+    opts?: { end_uid?: string; max_hops?: number; reference_time?: number },
+  ): Promise<ParetoPathsResponse> {
+    return this.post("/traverse", {
+      action: "pareto_paths",
+      start_uid: uid,
+      ...opts,
+    });
+  }
+
+  /** Native ATMS minimal-environment truth maintenance over live dependencies and nogoods. */
+  async atmsSupport(
+    uid: string,
+    opts?: { target_uids?: string[]; max_hops?: number },
+  ): Promise<AtmsSupportResponse> {
+    return this.post("/traverse", {
+      action: "atms_support",
+      start_uid: uid,
+      ...opts,
+    });
+  }
+
+  /** Native `<~ StronglyConnectedComponents` cycle detection over a keyed cone. */
+  async detectCycles(
+    uid: string,
+    opts?: { target_uids?: string[]; edge_types?: string[]; max_hops?: number },
+  ): Promise<RelationCyclesResponse> {
+    return this.post("/traverse", {
+      action: "cycles",
+      start_uid: uid,
+      ...opts,
+    });
+  }
+
+  /** Upper-layer HNSW small-world thematic highway neighbors (`layer <= -1`). */
+  async thematicHighways(
+    uid: string,
+    opts?: { k?: number; max_distance?: number },
+  ): Promise<ThematicHighwaysResponse> {
+    return this.post("/traverse", {
+      action: "thematic_highways",
+      start_uid: uid,
+      ...opts,
     });
   }
 
