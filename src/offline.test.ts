@@ -1220,3 +1220,86 @@ describe("recursive-Datalog wire methods", () => {
     expect(canRetryRequest("POST", "/traverse", captured[5].body)).toBe(true);
   });
 });
+
+describe("Batch CX-2.1 edge props contract (T-X09)", () => {
+  test("addEdge, getEdges, and getEdgeBetween preserve About.role and Causes props", async () => {
+    installFetchStub([
+      {
+        uid: "e-about",
+        from_uid: "c-1",
+        to_uid: "ent-1",
+        edge_type: "ABOUT",
+        props: { _type: "About", role: "subject" },
+      },
+      {
+        uid: "e-causes",
+        from_uid: "ev-1",
+        to_uid: "ev-2",
+        edge_type: "CAUSES",
+        props: {
+          _type: "Causes",
+          mechanism_uid: "mech-1",
+          necessity: "contributory",
+          lag: "2 days",
+          confidence_basis: "rct",
+        },
+      },
+    ]);
+    const mg = newClient();
+
+    await mg.addEdge({
+      from_uid: "c-1",
+      to_uid: "ent-1",
+      edge_type: "About",
+      props: { role: "subject" },
+    });
+    expect(captured[0].url).toBe(`${BASE}/edge`);
+    expect(captured[0].body).toEqual({
+      from_uid: "c-1",
+      to_uid: "ent-1",
+      edge_type: "About",
+      props: { _type: "About", role: "subject" },
+    });
+
+    await mg.addEdge({
+      from_uid: "ev-1",
+      to_uid: "ev-2",
+      edge_type: "Causes",
+      props: {
+        mechanism_uid: "mech-1",
+        necessity: "contributory",
+        lag: "2 days",
+        confidence_basis: "rct",
+      },
+    });
+    expect(captured[1].url).toBe(`${BASE}/edge`);
+    expect(captured[1].body).toEqual({
+      from_uid: "ev-1",
+      to_uid: "ev-2",
+      edge_type: "Causes",
+      props: {
+        _type: "Causes",
+        mechanism_uid: "mech-1",
+        necessity: "contributory",
+        lag: "2 days",
+        confidence_basis: "rct",
+      },
+    });
+
+    const edges = await mg.getEdges({ from_uid: "c-1" });
+    expect(captured[2].url).toBe(`${BASE}/edges?from_uid=c-1`);
+    expect(edges[0].edge_type).toBe("ABOUT");
+    expect(edges[0].props).toEqual({ _type: "About", role: "subject" });
+    expect(edges[1].edge_type).toBe("CAUSES");
+    expect(edges[1].props).toEqual({
+      _type: "Causes",
+      mechanism_uid: "mech-1",
+      necessity: "contributory",
+      lag: "2 days",
+      confidence_basis: "rct",
+    });
+
+    await mg.getEdgeBetween({ from_uid: "ev-1", to_uid: "ev-2", edge_type: "CAUSES" });
+    expect(captured[3].url).toBe(`${BASE}/edge/between?from_uid=ev-1&to_uid=ev-2&edge_type=CAUSES`);
+  });
+});
