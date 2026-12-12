@@ -844,6 +844,30 @@ describe("field-name conventions", () => {
     expect(res.items[0].support.verdict).toBe("weakened");
     expect(res.items[0].support.chains[0]).toEqual(["n:rollback", "n:cause"]);
     expect(res.items[0].head.heads).toEqual(["n:fix"]);
+    expect(res.items[0].assessment).toBeUndefined();
+  });
+
+  test("navigate check preserves optional diagnostics and complete witness groups", async () => {
+    const witness = (uid: string) => ({ uid, title: uid.toUpperCase(), version: 3 });
+    const assessment = {
+      status: "supported", reason: "complete_visible_witness", target_version: 2,
+      display_limited: false, witnesses: [[witness("a"), witness("b")], [witness("c")]],
+    };
+    installFetchStub({
+      move: "check", items: [{
+        uid: "x", title: "X", handle: "n:x",
+        head: { state: "current", text: "current", heads: [] },
+        support: { verdict: "stands", chains: [], text: "stands", more_chains: false, hop_limit_reached: false, max_hops: 12 },
+        atms: { status: "supported", minimal_witnesses: [["a", "b"], ["c"]], witness_limit_reached: false },
+        cycle: { node_uids: ["x", "b"], edge_types: ["DEPENDS_ON", "SUPERSEDES"] },
+        assessment,
+      }],
+    });
+    const { items: [item] } = await newClient().navigate({ action: "check", handles: ["n:x"] });
+    expect(item.assessment?.witnesses[0].map(v => v.uid)).toEqual(["a", "b"]);
+    expect(item.atms?.minimal_witnesses[1]).toEqual(["c"]);
+    expect(item.cycle?.node_uids).toContain("x");
+    expect(item.head.unreviewed_fan_in).toBeUndefined();
   });
 
   test("navigate surfaces an unbuilt move as a typed error", async () => {

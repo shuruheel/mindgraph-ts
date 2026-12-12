@@ -1632,6 +1632,7 @@ export interface RetrieveContextRequest {
 
 export interface ArticleResult {
   uid: string;
+  version?: number;
   label: string;
   content: string;
   article_type: string;
@@ -1652,6 +1653,7 @@ export interface ListArticlesResponse {
  */
 export interface SourceChunk {
   chunk_uid: string;
+  document_uid?: string | null;
   /** UTF-8 byte offset into the chunk where the source span starts. */
   char_start: number | null;
   /** UTF-8 byte offset into the chunk where the source span ends. */
@@ -1770,6 +1772,9 @@ export interface RetrieveContextResponse {
   }[];
   graph: {
     nodes: (Record<string, unknown> & {
+      /** Version of the wording returned, including historical revisions. */
+      version?: number;
+      version_as_of?: number;
       source_documents?: {
         uid: string;
         title: string;
@@ -1971,6 +1976,7 @@ export interface NavigateItem {
   /** `<letter>:<uid>`; pass it to the next move. */
   handle: string;
   uid: string;
+  version?: number;
   type: string;
   title: string;
   text: string;
@@ -2038,8 +2044,30 @@ export type NavigateSupportVerdict =
   | "undetermined"
   | (string & {});
 
+/** An assessed leaf at the version used by the server's single cone read. */
+export interface NavigateWitness {
+  uid: string;
+  title: string;
+  version: number;
+}
+
+/** One complete group is sufficient. Keep all members of each group together.
+ * Missing assessments and possible ATMS environments do not confirm support. */
+export type NavigateAssessment =
+  | { status: "supported"; reason: "complete_visible_witness"; target_version: number;
+      witnesses: NavigateWitness[][]; display_limited: boolean }
+  | { status: "inconclusive"; reason: string; witnesses: [] };
+
 /** One checked item: its support and where its replacement chain ends. */
 export interface NavigateCheckItem {
+  /** Optional diagnostics. Unlike /traverse these are arrays of UIDs. */
+  atms?: {
+    status: AtmsSupportStatus;
+    minimal_witnesses: string[][];
+    witness_limit_reached: boolean;
+  };
+  cycle?: { edge_types: string[]; node_uids: string[] };
+  assessment?: NavigateAssessment;
   handle: string;
   uid: string;
   title: string;
@@ -2061,6 +2089,7 @@ export interface NavigateCheckItem {
     text: string;
     /** With `superseded`: the handles of the current replacements. */
     heads: string[];
+    unreviewed_fan_in?: boolean;
   };
 }
 

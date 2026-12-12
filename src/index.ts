@@ -127,6 +127,8 @@ export type {
   NavigateResult,
   NavigateCheckRequest,
   NavigateSupportVerdict,
+  NavigateAssessment,
+  NavigateWitness,
   NavigateCheckItem,
   NavigateCheckResult,
   SourceChunk,
