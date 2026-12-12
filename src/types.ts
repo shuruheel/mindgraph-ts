@@ -368,7 +368,25 @@ export interface EntityRequest {
     | "resolve"
     | "fuzzy_resolve"
     | "merge"
+    | "prepare_resolve"
+    | "apply_resolve"
+    | "resolve_candidate"
+    | "undo_resolve"
+    | "dismiss_candidate"
+    | "undismiss_candidate"
     | "relate";
+  /** Duplicate-candidate edge. Use this or source_uid, never both. */
+  candidate_edge_uid?: string;
+  /** Dismissal rationale, an alias of text. */
+  reason?: string;
+  /** Cloud journals resolve_candidate and uses the returned decision_id for undo_resolve. */
+  decision_id?: string;
+  attempt_epoch?: number;
+  /** Standalone apply_resolve echoes the complete prepare_resolve result. */
+  preparation?: Record<string, unknown>;
+  /** Standalone undo_resolve requires both saved receipts. */
+  pre_image?: Record<string, unknown>;
+  applied?: Record<string, unknown>;
   label?: string;
   text?: string;
   canonical_uid?: string;
@@ -693,25 +711,27 @@ export type DistillRequest =
   | SummaryOrLessonDistillRequest
   | SkillDistillRequest;
 
-export interface MemoryConfigRequest {
-  action:
-    | "set_preference"
-    | "get_preferences"
-    | "set_policy"
-    | "get_policies"
-    | "set_remember_instructions"
-    | "get_remember_instructions";
+interface MemoryConfigFields {
   label?: string;
   summary?: string;
   confidence?: number;
   salience?: number;
   props?: Record<string, unknown>;
   agent_id?: string;
-  /** Target Space for the `remember_instructions` actions (default: org space). */
+  /** Space to create with ensure_space, or the target of remember instructions. */
   space_uid?: string;
   /** Instruction text for `set_remember_instructions`; empty clears it. */
   text?: string;
 }
+
+export type MemoryConfigRequest = MemoryConfigFields & (
+  | { action: "set_preference"; value?: string; explicit?: boolean; as_known_on?: string }
+  | { action: "get_preferences" | "get_policies"; known_on?: string }
+  | { action: "set_policy" | "set_remember_instructions" | "get_remember_instructions" }
+  | { action: "ensure_space"; space_uid: string }
+  /** Operator-only backfill lists eligible Spaces by default. */
+  | { action: "backfill_space_nodes"; dry_run?: boolean }
+);
 
 // ---- Memory fast path (POST /memory/remember, POST /memory/forget) ----
 
@@ -857,7 +877,13 @@ export interface PlanRequest {
     | "checkpoint_iteration"
     | "block_task"
     | "complete_task"
-    | "abandon_iteration";
+    | "abandon_iteration"
+    | "release_lease";
+  /** create_task only. */
+  space_uid?: string;
+  /** claim_task only. */
+  wip_limit?: number;
+  expected_outcome?: string;
   label?: string;
   summary?: string;
   confidence?: number;
@@ -900,6 +926,8 @@ export interface PlanRequest {
 export interface GovernanceRequest {
   action:
     | "create_policy"
+    | "set_policy_status"
+    | "set_agent_status"
     | "set_budget"
     | "request_approval"
     | "resolve_approval"
@@ -910,6 +938,10 @@ export interface GovernanceRequest {
   confidence?: number;
   salience?: number;
   governed_uid?: string;
+  /** For standalone status changes. Cloud uses its management API for policies and managed agents. */
+  policy_uid?: string;
+  agent_uid?: string;
+  status?: "shadow" | "published" | "rejected" | "active" | "suspended" | "archived";
   approval_uid?: string;
   approved?: boolean;
   requires_plan_uid?: string;
@@ -968,7 +1000,7 @@ export interface RetrieveRequest {
    */
   action: "text" | "semantic" | "hybrid" | "forage" | "active_goals" | "open_questions" | "weak_claims" | "pending_approvals" | "unresolved_contradictions" | "merge_candidates" | "stale_derivations" | "curation_counts" | "preferences" | "layer" | "recent";
   /**
-   * Required for `"text"`, `"semantic"`, `"hybrid"`. Optional for
+   * Required for `"text"`, `"semantic"`, `"hybrid"`, `"forage"`. Optional for
    * `"preferences"`: with a `query` you get topic-relevant preferences (the
    * semantic leg bridges low lexical overlap — e.g. "suggest a hotel"
    * surfaces a stored "loved the rooftop pool"); without one you get all
@@ -1057,6 +1089,17 @@ export interface ForageResponse {
   returned_count: number;
   items: ForageItem[];
 }
+
+export interface CurationCounts {
+  contradictions: number;
+  merge_candidates: number;
+  stale_derivations: number;
+}
+
+export type RetrieveResponse<A extends RetrieveRequest["action"]> =
+  A extends "forage" ? ForageResponse :
+  A extends "curation_counts" ? CurationCounts :
+  unknown[];
 
 export interface ForageLegSummary {
   stop_reason?: ForageStopReason;
@@ -1215,9 +1258,7 @@ export interface ThematicHighwaysResponse {
   neighbors: ThematicHighwayNeighbor[];
 }
 
-export interface EvolveRequest {
-  action: "update" | "tombstone" | "restore" | "decay" | "history" | "snapshot" | "tombstone_edge" | "restore_edge" | "tombstone_cascade";
-  uid: string;
+interface EvolveFields {
   label?: string;
   summary?: string;
   confidence?: number;
@@ -1228,9 +1269,27 @@ export interface EvolveRequest {
   half_life_secs?: number;
   min_salience?: number;
   min_age_secs?: number;
-  version?: number;
   agent_id?: string;
 }
+
+export type EvolveRequest = EvolveFields & (
+  | { action: "update"; uid: string; drop_prior_wording?: boolean }
+  | {
+      action: "tombstone" | "restore" | "decay" | "history"
+        | "tombstone_edge" | "restore_edge" | "tombstone_cascade";
+      uid: string;
+    }
+  | { action: "snapshot"; uid: string; version: number; known_on?: never }
+  | { action: "snapshot"; uid: string; known_on: string; version?: never }
+  // An as_known_on bound makes these writes fail closed in a historical view.
+  | ({ as_known_on?: string } & (
+    | { action: "promote_space"; uid: string; destination_space_uid: string }
+    | { action: "correct"; uid: string; expected_version: number; expected_superseded?: boolean }
+    | { action: "retract"; uid: string; expected_version: number; mode: "unlink_document"; document_uid: string }
+    | { action: "retract"; uid: string; expected_version: number; mode: "workspace"; confirm_shared?: boolean }
+    | { action: "undo_correction"; correction_id: string; uid?: string }
+  ))
+);
 
 // ---- Ingestion types ----
 
@@ -1459,7 +1518,7 @@ export interface RetrieveContextRequest {
   node_limit?: number;
   /** Max wiki articles to return (default 3). Set to 0 to skip. */
   article_limit?: number;
-  /** Max raw chunks to return (default 0). Set > 0 to include source text. */
+  /** Omit for server defaults on text reads. Zero excludes source windows. */
   chunk_limit?: number;
   node_types?: string[];
   layer?: string;
@@ -1536,7 +1595,7 @@ export interface RetrieveContextRequest {
   include_ledger?: boolean;
   /**
    * Override the server's additive cross-tree foraging leg (`POST /retrieve/context`).
-   * Enabled by default on server >= 1.15; pass `false` to opt out or `true` to force execution
+   * Pass `false` to opt out or `true` to request execution
    * and emit the `forage` telemetry block.
    */
   include_forage?: boolean;
@@ -2044,6 +2103,28 @@ export interface ClearResponse {
   versions_removed: number;
   aliases_removed: number;
   embeddings_removed: number;
+  embeddings_reconfigured?: boolean;
+}
+
+export interface GraphClearOptions {
+  acknowledge_irreversible: true;
+  expected_org_id: string;
+}
+
+/** Latest owner-confirmed Cloud clear. A failed job may still have removed data. */
+export interface GraphClearJob {
+  id: string;
+  org_id: string;
+  status: "running" | "completed" | "failed" | "interrupted";
+  started_at: string;
+  finished_at: string | null;
+  result: {
+    cleared: boolean;
+    nodes_removed: number;
+    edges_removed: number;
+    embeddings_reconfigured: boolean | null;
+  } | null;
+  error: string | null;
 }
 
 export interface BatchRequest {

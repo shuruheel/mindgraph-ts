@@ -34,7 +34,7 @@ export const RETRIEVE_ACTIONS = [
 ] as const;
 
 /** Valid actions per action-dispatch endpoint (CLAUDE.md table, exhaustive). */
-export const ENDPOINT_ACTIONS: Record<string, readonly string[]> = {
+export const ACTIONS = {
   "/reality/capture": ["source", "snippet", "observation"],
   "/reality/entity": [
     "create",
@@ -43,6 +43,12 @@ export const ENDPOINT_ACTIONS: Record<string, readonly string[]> = {
     "resolve",
     "fuzzy_resolve",
     "merge",
+    "prepare_resolve",
+    "apply_resolve",
+    "resolve_candidate",
+    "undo_resolve",
+    "dismiss_candidate",
+    "undismiss_candidate",
     "relate",
   ],
   "/reality/series": [
@@ -52,6 +58,8 @@ export const ENDPOINT_ACTIONS: Record<string, readonly string[]> = {
     "aggregate",
     "latest",
     "list_for_entity",
+    "batch_latest",
+    "batch_aggregate",
     "delete_series",
   ],
   "/epistemic/inquiry": [
@@ -90,15 +98,19 @@ export const ENDPOINT_ACTIONS: Record<string, readonly string[]> = {
     "get_policies",
     "set_remember_instructions",
     "get_remember_instructions",
+    "ensure_space",
+    "backfill_space_nodes",
   ],
   "/memory/sync": ["scan", "begin", "record", "finalize", "status", "abandon"],
   "/agent/plan": [
     "create_task", "create_plan", "add_step", "update_status", "get_plan",
     "resume_work", "claim_task", "heartbeat", "start_iteration",
-    "checkpoint_iteration", "block_task", "complete_task", "abandon_iteration",
+    "checkpoint_iteration", "block_task", "complete_task", "abandon_iteration", "release_lease",
   ],
   "/agent/governance": [
     "create_policy",
+    "set_policy_status",
+    "set_agent_status",
     "set_budget",
     "request_approval",
     "resolve_approval",
@@ -129,8 +141,13 @@ export const ENDPOINT_ACTIONS: Record<string, readonly string[]> = {
     "tombstone_edge",
     "restore_edge",
     "tombstone_cascade",
+    "promote_space",
+    "correct",
+    "retract",
+    "undo_correction",
   ],
-};
+} as const;
+export const ENDPOINT_ACTIONS: Record<string, readonly string[]> = ACTIONS;
 
 /** Endpoints that are MONOLITHIC — they take NO `action` field. */
 export const ACTIONLESS_ENDPOINTS = [
@@ -921,11 +938,6 @@ export const KNOWN_DIVERGENCES = [
     id: "R4-2-addEvidence",
     method: "addEvidence",
     note: "TS addEvidence sends an ARRAY of evidence + props. Py sends a single OBJECT + summary.",
-  },
-  {
-    id: "R4-3-retrieve-action-enum",
-    method: "RetrieveRequest.action",
-    note: "TS RetrieveRequest.action type omits merge_candidates and curation_counts, both valid server-side.",
   },
   {
     id: "R4-4-getArticleBySubject",

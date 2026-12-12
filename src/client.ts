@@ -1,3 +1,4 @@
+import { graphClearError, graphClearJob } from "./graph-clear.js";
 import { MemoryClient, type MemoryScope, type MemoryOperation } from "./memory.js";
 import { canRetryRequest, permitsRetry, retryDelayMs } from "./retry.js";
 import { MindGraphError } from "./errors.js";
@@ -62,6 +63,7 @@ import type {
   GovernanceRequest,
   ExecutionRequest,
   RetrieveRequest,
+  RetrieveResponse,
   ForageResponse,
   TraverseRequest,
   EpistemicSupportResponse,
@@ -90,6 +92,8 @@ import type {
   NavigateCheckResult,
   Job,
   ClearResponse,
+  GraphClearJob,
+  GraphClearOptions,
   BatchRequest,
   DecayRequest,
   PurgeRequest,
@@ -220,6 +224,7 @@ export class MindGraph {
     const requestId = createRequestId();
     const init: RequestInit = {
       method,
+      ...(path === "/clear" || path === "/v1/graph-clear" ? { redirect: "error", cache: "no-store" } : {}),
       headers: {
         ...this.headers,
         "X-MindGraph-Request-ID": requestId,
@@ -263,6 +268,15 @@ export class MindGraph {
           continue;
         }
         throw err;
+      }
+      const clearStatus = path === "/v1/graph-clear" ? 200 :
+        path === "/clear" && (body as { background?: boolean })?.background ? 202 : undefined;
+      if (clearStatus !== undefined) {
+        if (res.status === clearStatus) {
+          try { return await res.json() as T; } catch { /* Missing or truncated receipt. */ }
+        }
+        throw graphClearError("Unexpected clear response. Check status before taking further action.",
+          "invalid_clear_receipt", res.status);
       }
       const text = await res.text();
       if (path.startsWith("/memory/v1/")) {
@@ -843,8 +857,10 @@ export class MindGraph {
 
   // ---- Cross-cutting ----
 
-  /** Returns an array of results. Shape varies by action. */
-  async retrieve(req: RetrieveRequest): Promise<unknown[]> {
+  /** Forage and curation counts return objects. Other actions return lists. */
+  async retrieve<A extends RetrieveRequest["action"]>(
+    req: RetrieveRequest & { action: A },
+  ): Promise<RetrieveResponse<A>> {
     return this.post("/retrieve", req);
   }
 
@@ -1556,8 +1572,37 @@ export class MindGraph {
     return this.post("/ingest/embed-all", {});
   }
 
+  /** Synchronous standalone clear. Cloud requires an owner-confirmed startGraphClear. */
   async clearGraph(): Promise<ClearResponse> {
     return this.post("/clear", {});
+  }
+
+  /** Latest Cloud receipt for the active organization. Pass the original job
+   * to reject an unrelated receipt after changing organizations or sessions. */
+  async getGraphClear(expected?: Pick<GraphClearJob, "id" | "org_id">): Promise<GraphClearJob | null> {
+    return graphClearJob(await this.get("/v1/graph-clear"), 200,
+      expected?.org_id ?? this.headers["X-MindGraph-Org"], expected?.id);
+  }
+
+  /** Irreversible Cloud operation. Requires an owner JWT. After a lost
+   * response use getGraphClear to reconcile, never resubmit automatically. */
+  async startGraphClear(options: GraphClearOptions): Promise<GraphClearJob> {
+    const org = options?.expected_org_id;
+    if (options?.acknowledge_irreversible !== true || typeof org !== "string" || !org.trim()) {
+      throw new TypeError("Graph clear requires explicit acknowledgement and expected_org_id");
+    }
+    const selected = this.headers["X-MindGraph-Org"];
+    if (selected && selected !== org) {
+      throw graphClearError("Selected organization differs from expected_org_id", "clear_org_mismatch");
+    }
+    const prior = graphClearJob(await this.get("/v1/graph-clear"), 200, org);
+    if (prior?.status === "running") {
+      throw graphClearError("A graph clear is already running", "clear_in_progress");
+    }
+    const response = await this.post("/clear", {
+      acknowledge_irreversible: true, expected_org_id: org, background: true,
+    });
+    return graphClearJob(response, 202, org, undefined, prior?.id)!;
   }
 
   // ── Wiki ──────────────────────────────────────────────────────────────

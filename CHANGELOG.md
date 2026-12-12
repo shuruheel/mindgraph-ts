@@ -2,25 +2,27 @@
 
 ## Unreleased
 
-- **Forget responses carry `aliases_kept`, and two refusals are documented.**
-  `ForgetResponse` and the `memory()` facade's `MemoryForgetResponse` gain
-  optional `aliases_kept`: how many other memories the caller can see still hold
-  the forgotten label as an alias (at most 100). `ForgetResponse` also gains the
-  source-passage counts (`source_passages_withheld`, `source_passages_kept` and
-  their `would_` dry-run forms). `forget()` is refused with `already_forgotten`
-  (404) for a memory already forgotten and `merged` (409) for one merged into
-  another, as `MindGraphError.code`. Needs mindgraph-rs #351 (passage counts)
-  and #371 and #373 (aliases and refusals); older servers omit the fields.
+## 0.22.0 (2026-12-12)
 
-- **`remember()` takes `async_embed`, and its response types say when the
-  vector is still owed.** MindGraph Cloud now answers `POST /memory/remember`
-  once the text is stored and embeds in the background (about 10 ms of server
-  time against about 220 ms). `remember(text, { async_embed: false })` waits
-  for the vector as before. `RememberResponse.searchable` gains
-  `vector_pending`, and `bands_evaluated` lists the duplicate checks that ran:
-  a write that returns early skips the `semantic` check, so its
-  `near_duplicates` is empty. The `memory()` facade (`/memory/v1/remember`) is
-  unchanged and always waits.
+Search connected evidence with `forage("release criteria")` and inspect the returned items and stop reason. Four traversal helpers explain how evidence connects. Direct Cloud writes can return while the vector is pending. Set `async_embed: false` on `remember()` when the next operation needs vector search.
+
+### Added
+
+- `paretoPaths()`, `atmsSupport()`, `detectCycles()` and `thematicHighways()` expose read-only graph analyses. `include_forage` controls the additional search in context retrieval.
+- `startGraphClear()` and `getGraphClear()` start and inspect owner-confirmed Cloud clears. The client checks for job support first and sends the write once.
+- New types describe exhibits, depictions, callouts and causal links.
+- TypeScript requests cover all 133 actions on the 17 dispatching routes in the cognitive API schema. This includes duplicate resolution, Space provisioning, task lease release, governance status, corrections and retractions. Server permissions still apply.
+- Navigation items can report invalidation and statement dates. Forget responses can include counts of source passages kept and withheld.
+
+### Changed
+
+- Direct `remember()` responses can report `searchable.vector_pending` and `bands_evaluated`. When the semantic check is skipped, an empty `near_duplicates` list cannot rule out semantic duplicates. The `memory()` facade still waits for indexing.
+- Forget receipts can include `aliases_kept`. The error codes `already_forgotten` (404) and `merged` (409) distinguish two reasons a memory cannot be forgotten.
+
+### API and compatibility
+
+- **BREAKING (API)** The result type of `retrieve(req)` now depends on the action. Narrow a dynamic action before calling or check `Array.isArray(result)` before iterating. Use a type alias or intersection when extending `EvolveRequest` or `MemoryConfigRequest`. Supply exactly one of `version` and `known_on` for snapshots. Use `as_known_on` to guard supported mutations in historical views.
+- `clearGraph()` keeps its standalone behavior. Cloud background clears require an owner JWT and explicit confirmation. A failed job can include partial removal counts. Inspect the receipt after a lost response before making another decision.
 
 ## 0.21.0 (2026-11-24)
 
