@@ -28,7 +28,7 @@ jobs:
 
       # Trusted publishing needs npm >= 11.5.1.
       - run: npm install -g npm@latest
-      - run: npm install
+      - run: npm ci
 
       - name: Verify tag matches package.json version
         if: github.ref_type == 'tag'

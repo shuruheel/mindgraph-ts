@@ -956,11 +956,10 @@ describe("monolithic endpoints", () => {
 // deliberate owner decision that updates this allowlist.
 // ---------------------------------------------------------------------------
 describe("known R4 divergences (documented, allowlisted)", () => {
-  test("allowlist is complete (5 documented R4 divergences)", () => {
+  test("allowlist is complete (4 documented R4 divergences)", () => {
     expect(KNOWN_DIVERGENCES.map((d) => d.id).sort()).toEqual([
       "R4-1-addClaim",
       "R4-2-addEvidence",
-      "R4-3-retrieve-action-enum",
       "R4-4-getArticleBySubject",
       "R4-5-request-timeout",
     ]);
@@ -995,21 +994,6 @@ describe("known R4 divergences (documented, allowlisted)", () => {
     expect((ev0.props as Record<string, unknown>).description).toBe("Ev description");
     // Divergence marker: TS does NOT send a `summary` (Py's object form does).
     expect("summary" in ev0).toBe(false);
-  });
-
-  test("[R4-3] RetrieveRequest.action type omits merge_candidates & curation_counts (still sent at runtime)", async () => {
-    installFetchStub([]);
-    const mg = newClient();
-    // getMergeCandidates IS the only typed escape hatch for merge_candidates.
-    await mg.getMergeCandidates();
-    expect((captured[0].body as Record<string, unknown>).action).toBe("merge_candidates");
-    // curation_counts has NO dedicated SDK method and is absent from the type
-    // enum; it can still be forced through the generic retrieve() at runtime.
-    captured = [];
-    await mg.retrieve({ action: "curation_counts" } as unknown as Parameters<
-      MindGraph["retrieve"]
-    >[0]);
-    expect((captured[0].body as Record<string, unknown>).action).toBe("curation_counts");
   });
 
   test("[R4-4] getArticleBySubject swallows ALL errors as null (not 404-only)", async () => {
