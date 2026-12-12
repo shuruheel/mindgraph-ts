@@ -1303,3 +1303,195 @@ describe("Batch CX-2.1 edge props contract (T-X09)", () => {
     expect(captured[3].url).toBe(`${BASE}/edge/between?from_uid=ev-1&to_uid=ev-2&edge_type=CAUSES`);
   });
 });
+
+describe("Batch CX-3.1 Exhibit node and ExhibitOf / Depicts / About.callout contract (T-X09/T-X13)", () => {
+  test("addNode and getNode preserve full and minimal ExhibitProps with Reality layer", async () => {
+    const fullProps: import("./index.js").ExhibitProps = {
+      exhibit_kind: "chart",
+      label_in_doc: "Figure 2",
+      caption: "Quarterly revenue growth",
+      visual_summary: "Bar chart showing Q1=108M and Q2=114M",
+      ocr_text: "Q1 108 Q2 114",
+      asset_key: "org-1/doc-1/fig-2.png",
+      thumbnail_key: "org-1/doc-1/fig-2-thumb.png",
+      sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      source_withheld: "redacted_pii",
+      mime_type: "image/png",
+      dimensions_px: [1200, 800],
+      page: 4,
+      bbox_norm: [0.1, 0.2, 0.9, 0.6],
+      structured_data: { columns: ["Q1", "Q2"], rows: [[108, 114]] },
+    };
+    const fullNode: import("./index.js").ExhibitNode = {
+      uid: "ex-1",
+      label: "Figure 2: Quarterly revenue growth",
+      summary: "Bar chart showing Q1=108M and Q2=114M",
+      node_type: "Exhibit",
+      layer: "reality",
+      confidence: 0.95,
+      salience: 0.8,
+      props: fullProps,
+      created_at: 1700000000,
+      updated_at: 1700000000,
+      tombstone_at: null,
+    };
+    const minimalProps: import("./index.js").ExhibitProps = {
+      exhibit_kind: "table",
+      visual_summary: "Summary table",
+    };
+    installFetchStub(fullNode);
+    const mg = newClient();
+
+    const created = await mg.addNode({
+      label: "Figure 2: Quarterly revenue growth",
+      node_type: "Exhibit",
+      props: fullProps as Record<string, unknown>,
+    });
+    expect(captured[0].url).toBe(`${BASE}/node`);
+    expect(captured[0].body).toEqual({
+      label: "Figure 2: Quarterly revenue growth",
+      node_type: "Exhibit",
+      props: { _type: "Exhibit", ...fullProps },
+    });
+    expect(created.node_type).toBe("Exhibit");
+    expect(created.layer).toBe("reality");
+    expect(created.props).toEqual(fullProps);
+
+    await mg.addNode({
+      label: "Table 1",
+      node_type: "Exhibit",
+      props: minimalProps as Record<string, unknown>,
+    });
+    expect(captured[1].body).toEqual({
+      label: "Table 1",
+      node_type: "Exhibit",
+      props: { _type: "Exhibit", exhibit_kind: "table", visual_summary: "Summary table" },
+    });
+
+    const fetched = await mg.getNode("ex-1");
+    expect(captured[2].url).toBe(`${BASE}/node/ex-1`);
+    expect(fetched.node_type).toBe("Exhibit");
+    expect(fetched.props).toEqual(fullProps);
+  });
+
+  test("addEdge, getEdges, and getEdgeBetween preserve ExhibitOf, Depicts, and About.callout", async () => {
+    const depictsWithRole: import("./index.js").DepictsProps = { role: "primary_subject" };
+    const depictsLegacy: import("./index.js").DepictsProps = {};
+    const aboutCallout: import("./index.js").AboutProps = { role: "callout" };
+    const aboutLegacy: import("./index.js").AboutProps = {};
+
+    installFetchStub([
+      {
+        uid: "e-exhibit-of",
+        from_uid: "ex-1",
+        to_uid: "doc-1",
+        edge_type: "EXHIBIT_OF",
+        props: { _type: "ExhibitOf" },
+      },
+      {
+        uid: "e-depicts-role",
+        from_uid: "ex-1",
+        to_uid: "ent-1",
+        edge_type: "DEPICTS",
+        props: { _type: "Depicts", role: "primary_subject" },
+      },
+      {
+        uid: "e-depicts-empty",
+        from_uid: "ex-1",
+        to_uid: "ent-2",
+        edge_type: "DEPICTS",
+        props: { _type: "Depicts" },
+      },
+      {
+        uid: "e-about-callout",
+        from_uid: "c-1",
+        to_uid: "ex-1",
+        edge_type: "ABOUT",
+        props: { _type: "About", role: "callout" },
+      },
+      {
+        uid: "e-about-empty",
+        from_uid: "c-2",
+        to_uid: "ent-1",
+        edge_type: "ABOUT",
+        props: { _type: "About" },
+      },
+    ]);
+    const mg = newClient();
+
+    await mg.addEdge({
+      from_uid: "ex-1",
+      to_uid: "ent-1",
+      edge_type: "Depicts",
+      props: depictsWithRole as Record<string, unknown>,
+    });
+    expect(captured[0].body).toEqual({
+      from_uid: "ex-1",
+      to_uid: "ent-1",
+      edge_type: "Depicts",
+      props: { _type: "Depicts", role: "primary_subject" },
+    });
+
+    await mg.addEdge({
+      from_uid: "ex-1",
+      to_uid: "ent-2",
+      edge_type: "Depicts",
+      props: depictsLegacy as Record<string, unknown>,
+    });
+    expect(captured[1].body).toEqual({
+      from_uid: "ex-1",
+      to_uid: "ent-2",
+      edge_type: "Depicts",
+      props: { _type: "Depicts" },
+    });
+
+    await mg.addEdge({
+      from_uid: "c-1",
+      to_uid: "ex-1",
+      edge_type: "About",
+      props: aboutCallout as Record<string, unknown>,
+    });
+    expect(captured[2].body).toEqual({
+      from_uid: "c-1",
+      to_uid: "ex-1",
+      edge_type: "About",
+      props: { _type: "About", role: "callout" },
+    });
+
+    await mg.addEdge({
+      from_uid: "c-2",
+      to_uid: "ent-1",
+      edge_type: "About",
+      props: aboutLegacy as Record<string, unknown>,
+    });
+    expect(captured[3].body).toEqual({
+      from_uid: "c-2",
+      to_uid: "ent-1",
+      edge_type: "About",
+      props: { _type: "About" },
+    });
+
+    const edges = await mg.getEdges({ from_uid: "ex-1" });
+    expect(captured[4].url).toBe(`${BASE}/edges?from_uid=ex-1`);
+    expect(edges[0].edge_type).toBe("EXHIBIT_OF");
+    expect(edges[0].props).toEqual({ _type: "ExhibitOf" });
+    expect(edges[1].edge_type).toBe("DEPICTS");
+    expect(edges[1].props).toEqual({ _type: "Depicts", role: "primary_subject" });
+    expect(edges[2].edge_type).toBe("DEPICTS");
+    expect(edges[2].props).toEqual({ _type: "Depicts" });
+    expect(edges[3].edge_type).toBe("ABOUT");
+    expect(edges[3].props).toEqual({ _type: "About", role: "callout" });
+    expect(edges[4].edge_type).toBe("ABOUT");
+    expect(edges[4].props).toEqual({ _type: "About" });
+
+    await mg.getEdgeBetween({ from_uid: "ex-1", to_uid: "doc-1", edge_type: "EXHIBIT_OF" });
+    expect(captured[5].url).toBe(
+      `${BASE}/edge/between?from_uid=ex-1&to_uid=doc-1&edge_type=EXHIBIT_OF`,
+    );
+
+    await mg.getEdgeBetween({ from_uid: "ex-1", to_uid: "ent-1", edge_type: "DEPICTS" });
+    expect(captured[6].url).toBe(
+      `${BASE}/edge/between?from_uid=ex-1&to_uid=ent-1&edge_type=DEPICTS`,
+    );
+  });
+});
