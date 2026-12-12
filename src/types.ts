@@ -225,6 +225,79 @@ export interface SeriesProps {
 
 export type SeriesNode = Omit<GraphNode, "props"> & { props: SeriesProps };
 
+/** Allowed `ExhibitProps.exhibit_kind` values enforced at ingestion and node validation (`D-X8`). */
+export type ExhibitKind =
+  | "figure"
+  | "chart"
+  | "diagram"
+  | "image"
+  | "schematic"
+  | "slide"
+  | "table";
+
+/**
+ * Multimodal still-image or structured tabular exhibit extracted from a Document (`D-X8`).
+ *
+ * Binary image/PDF bytes never live in graph storage (`I6`); `asset_key`, `thumbnail_key`,
+ * `sha256`, and `source_withheld` are server-owned custody fields.
+ */
+export interface ExhibitProps {
+  /** Exhibit modality kind (defaults to `"figure"` on the server when omitted). */
+  exhibit_kind?: ExhibitKind;
+  label_in_doc?: string | null;
+  caption?: string | null;
+  /** Concise textual description of the exhibit (defaults to `""` on the server when omitted). */
+  visual_summary?: string;
+  ocr_text?: string | null;
+  /** Server-owned out-of-band object storage key for the exhibit asset. */
+  asset_key?: string | null;
+  /** Server-owned out-of-band object storage key for the exhibit thumbnail. */
+  thumbnail_key?: string | null;
+  /** Server-owned SHA-256 digest of the stored asset bytes. */
+  sha256?: string | null;
+  /** Server-owned reason when the underlying source asset was withheld. */
+  source_withheld?: string | null;
+  mime_type?: string | null;
+  /** Pixel dimensions `[width, height]`. */
+  dimensions_px?: [number, number] | null;
+  /** 1-based page number within the source document. */
+  page?: number | null;
+  /** Normalized bounding box `[x0, y0, x1, y1]` in `[0, 1]`. */
+  bbox_norm?: [number, number, number, number] | null;
+  /** Structured table/chart payload (server enforces <= 32 KB serialized UTF-8). */
+  structured_data?: unknown | null;
+}
+
+export type ExhibitNode = Omit<GraphNode, "props"> & {
+  node_type: "Exhibit";
+  layer: "reality";
+  props: ExhibitProps;
+};
+
+/** Normalized `About` edge role vocabulary (`D-X3`, `D-X8`). */
+export type AboutRole = "subject" | "object" | "topic" | "callout";
+
+/** Properties for `ABOUT` edges (`props._type = "About"`). Legacy `{}` rows omit `role`. */
+export interface AboutProps {
+  role?: AboutRole | null;
+}
+
+/** Properties for `DEPICTS` multimodal depiction edges (`props._type = "Depicts"`, `D-X8`). */
+export interface DepictsProps {
+  role?: string | null;
+}
+
+/** Properties for server-owned `EXHIBIT_OF` custody edges (`props._type = "ExhibitOf"`, `D-X8`). */
+export type ExhibitOfProps = Record<string, never>;
+
+/** Properties for `CAUSES` causal reasoning edges (`props._type = "Causes"`, `D-X4`). */
+export interface CausesProps {
+  mechanism_uid?: string | null;
+  necessity?: string | null;
+  lag?: string | null;
+  confidence_basis?: string | null;
+}
+
 export interface MeasurementPoint {
   /** Microseconds since the Unix epoch (UTC). */
   t: number;
