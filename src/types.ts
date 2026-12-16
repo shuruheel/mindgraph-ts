@@ -2330,6 +2330,15 @@ export interface MindGraphConfig {
    * Fail-open wrappers (agent memory providers) set this to a few seconds.
    */
   timeoutMs?: number;
+  /**
+   * HTTP transport used for every request. Defaults to the global `fetch`.
+   * Hosts that must route requests through their own function, such as an
+   * Obsidian plugin calling `requestUrl` to avoid CORS, pass an adapter that
+   * returns a standard `Response`. The adapter receives the same `init` the
+   * global `fetch` would (method, headers, body, `signal`, `redirect`) and
+   * should honour `signal` so `timeoutMs` can abort it.
+   */
+  fetch?: (input: string, init: RequestInit) => Promise<Response>;
 }
 
 // ============================================================================

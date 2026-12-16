@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `fetch` in the client config routes every request through a function you supply, such as an adapter over Obsidian's `requestUrl`. The global `fetch` stays the default.
+
 ## 0.22.0 (2026-12-12)
 
 Search connected evidence with `forage("release criteria")` and inspect the returned items and stop reason. Four traversal helpers explain how evidence connects. Direct Cloud writes can return while the vector is pending. Set `async_embed: false` on `remember()` when the next operation needs vector search.
