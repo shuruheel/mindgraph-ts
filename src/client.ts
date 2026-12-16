@@ -182,9 +182,17 @@ export class MindGraph {
   private retryBackoffMs: number;
   private timeoutMs?: number;
   private telemetrySurface?: "dashboard" | "mcp";
+  private fetchFn: (input: string, init: RequestInit) => Promise<Response>;
 
   constructor(config: MindGraphConfig) {
     this.baseUrl = config.baseUrl.replace(/\/$/, "");
+    // Look the global up on each call (tests stub it after construction) and
+    // call it unbound from any object: browsers throw "Illegal invocation"
+    // when fetch is called as a method of something other than the window.
+    const custom = config.fetch;
+    this.fetchFn = custom
+      ? (input, init) => custom(input, init)
+      : (input, init) => globalThis.fetch(input, init);
     this.headers = { "Content-Type": "application/json" };
     if (config.apiKey) {
       this.headers["Authorization"] = `Bearer ${config.apiKey}`;
@@ -318,10 +326,10 @@ export class MindGraph {
         : (overrideTimeoutMs ?? this.timeoutMs);
 
     if (effectiveTimeout === undefined && !signal) {
-      return fetch(url, init);
+      return this.fetchFn(url, init);
     }
     if (effectiveTimeout === undefined && signal) {
-      return fetch(url, { ...init, signal });
+      return this.fetchFn(url, { ...init, signal });
     }
     const controller = new AbortController();
     let timedOut = false;
@@ -338,7 +346,7 @@ export class MindGraph {
       controller.abort();
     }, effectiveTimeout);
     try {
-      return await fetch(url, { ...init, signal: controller.signal });
+      return await this.fetchFn(url, { ...init, signal: controller.signal });
     } catch (error) {
       if (timedOut && !signal?.aborted) {
         throw new MindGraphError(
@@ -1529,7 +1537,7 @@ export class MindGraph {
         controller.abort();
       }, remainingMs);
       try {
-        const res = await fetch(url, { ...init, signal: controller.signal });
+        const res = await this.fetchFn(url, { ...init, signal: controller.signal });
         const text = await res.text();
         let parsed: unknown;
         try {
