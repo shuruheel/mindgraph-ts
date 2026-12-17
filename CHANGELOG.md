@@ -2,9 +2,17 @@
 
 ## Unreleased
 
+## 0.23.0 (2026-12-17)
+
+Route requests through your own `fetch`, write a document into a Space, and find documents by where they came from.
+
 ### Added
 
 - `fetch` in the client config routes every request through a function you supply, such as an adapter over Obsidian's `requestUrl`. The global `fetch` stays the default.
+- `ingestDocument()` accepts `space_uid`: the Space the document and everything extracted from it are written to. Omitted, it is the organization's shared space, as before. The server refuses Layer 7 options and a Project in another Space outside the shared space.
+- `listDocuments({ source_uri_prefix })` lists live documents whose `source_uri` starts with a prefix, such as one vault or one folder. Page with `offset` while `has_more`.
+- `getNodeProvenance(uid)` returns where a node came from: each source document, its passage and the quoted text.
+- Navigation results type the optional support `assessment` (grouped witnesses, cycle diagnostics), and cited records can carry `version_as_of`. Servers without them still parse.
 
 ## 0.22.0 (2026-12-12)
 
