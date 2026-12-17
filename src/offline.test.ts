@@ -1503,3 +1503,28 @@ describe("Batch CX-3.1 Exhibit node and ExhibitOf / Depicts / About.callout cont
     );
   });
 });
+
+describe("Obsidian Full calls", () => {
+  test("ingest carries space_uid; documents list by source_uri prefix; node provenance", async () => {
+    installFetchStub({ documents: [], offset: 0, limit: 100, has_more: false });
+    const client = newClient();
+    await client.ingestDocument({
+      content: "note",
+      title: "Note",
+      source_uri: "obsidian://vault/note",
+      space_uid: "space:agent:mcp:mindgraph-obsidian:u1",
+    });
+    expect(captured[0].body).toMatchObject({ space_uid: "space:agent:mcp:mindgraph-obsidian:u1" });
+
+    await client.listDocuments({ source_uri_prefix: "obsidian://vault/a b&c", limit: 50, offset: 100 });
+    const listed = new URL(captured[1].url);
+    expect(captured[1].method).toBe("GET");
+    expect(listed.pathname).toBe("/ingest/documents");
+    expect(listed.searchParams.get("source_uri_prefix")).toBe("obsidian://vault/a b&c");
+    expect(listed.searchParams.get("limit")).toBe("50");
+    expect(listed.searchParams.get("offset")).toBe("100");
+
+    await client.getNodeProvenance("uid/1");
+    expect(new URL(captured[2].url).pathname).toBe("/node/uid%2F1/provenance");
+  });
+});

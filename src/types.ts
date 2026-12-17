@@ -1345,6 +1345,12 @@ export interface IngestDocumentRequest {
   title?: string;
   /** Corpus Project to attach the ingested document to. */
   project_uid?: string;
+  /**
+   * The Space the document and everything extracted from it are written to;
+   * the organization's shared space when omitted. Resolution and grounding
+   * stay inside it; Layer 7 options and a Project in another Space are refused.
+   */
+  space_uid?: string;
   document_type?: string;
   /** Semantic content type: "article" (default), "meeting_notes", "journal". Drives default extraction layers. */
   content_type?: string;
@@ -1383,6 +1389,54 @@ export interface IngestDocumentRequest {
   occurred_at?: string;
   /** Free-text context grounding attribution during extraction. */
   context?: string;
+}
+
+/** `GET /ingest/documents`: live Documents whose `source_uri` starts with a prefix. */
+export interface ListDocumentsParams {
+  source_uri_prefix: string;
+  /** 1–500, default 100. */
+  limit?: number;
+  offset?: number;
+}
+
+export interface ListedDocument {
+  uid: string;
+  title: string;
+  source_uri: string;
+  processing_status: string;
+  created_at: number;
+}
+
+export interface ListDocumentsResponse {
+  documents: ListedDocument[];
+  offset: number;
+  limit: number;
+  has_more: boolean;
+}
+
+/** One admitted source of a node, from `GET /node/{uid}/provenance`. */
+export interface ProvenanceSource {
+  document_uid: string;
+  chunk_uid?: string;
+  title: string;
+  document_type: string;
+  processing_status: string;
+  /** The source passage the node was extracted from, when known. */
+  quote?: string;
+  page_start?: number;
+  page_end?: number;
+  link_kind: string;
+}
+
+/** `GET /node/{uid}/provenance` (fields the SDK types; the server sends more). */
+export interface NodeProvenance {
+  contract: string;
+  origin: string;
+  supporting_sources: ProvenanceSource[];
+  total_admitted_sources: number;
+  sources_truncated: boolean;
+  is_stale: boolean;
+  [key: string]: unknown;
 }
 
 export interface IngestDocumentResponse {
