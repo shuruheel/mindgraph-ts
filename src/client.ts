@@ -75,6 +75,9 @@ import type {
   IngestChunkRequest,
   IngestChunkResponse,
   IngestDocumentRequest,
+  ListDocumentsParams,
+  ListDocumentsResponse,
+  NodeProvenance,
   IngestDocumentResponse,
   IngestSessionRequest,
   ResumeDocumentRequest,
@@ -1570,6 +1573,23 @@ export class MindGraph {
   /** Delete a document and all its chunks and extracted nodes. */
   async deleteDocument(uid: string): Promise<unknown> {
     return this.del(`/ingest/document/${seg(uid)}`);
+  }
+
+  /**
+   * Live documents the caller can read whose `source_uri` starts with
+   * `source_uri_prefix` (a vault, a folder), oldest first; page with
+   * `offset` while `has_more`.
+   */
+  async listDocuments(params: ListDocumentsParams): Promise<ListDocumentsResponse> {
+    const q = new URLSearchParams({ source_uri_prefix: params.source_uri_prefix });
+    if (params.limit !== undefined) q.set("limit", String(params.limit));
+    if (params.offset !== undefined) q.set("offset", String(params.offset));
+    return this.get(`/ingest/documents?${q.toString()}`);
+  }
+
+  /** Where a node came from: each admitted source document, passage and quote. */
+  async getNodeProvenance(uid: string): Promise<NodeProvenance> {
+    return this.get(`/node/${seg(uid)}/provenance`);
   }
 
   async cleanupOrphans(): Promise<unknown> {
