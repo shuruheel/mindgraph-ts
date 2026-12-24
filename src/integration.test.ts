@@ -608,11 +608,12 @@ describe.skipIf(!E2E_ENABLED)("MindGraph SDK Integration Tests", () => {
     });
 
     test("resolve_approval", async () => {
-      const r = await mg.governance({
-        action: "resolve_approval",
-        approval_uid: uids.approval,
-        approved: true,
+      // Only a signed-in person approves; an API key can deny.
+      const approval = { action: "resolve_approval" as const, approval_uid: uids.approval };
+      await expect(mg.governance({ ...approval, approved: true })).rejects.toMatchObject({
+        status: 403,
       });
+      const r = await mg.governance({ ...approval, approved: false });
       expect(r).toBeDefined();
     });
 
