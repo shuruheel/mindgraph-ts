@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- `batch()` types `weight`, `confidence` and `props` on links, and `summary`, `confidence` and `salience` on items. Earlier servers ignored the weight and confidence of a batch link, and stored 0.5 and 1.
+- The matching server also answers 400 to a batch field it does not know, such as `valid_from` or `space_uid`, which earlier servers ignored.
+
 ## 0.23.0 (2026-12-17)
 
 Route requests through your own `fetch`, write a document into a Space, and find documents by where they came from.

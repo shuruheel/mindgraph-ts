@@ -72,6 +72,14 @@ beforeEach(() => {
   captured = [];
 });
 
+test("batch sends the weight, confidence and props of a link", async () => {
+  installFetchStub({ nodes_added: 0, edges_added: 1, node_uids: [], errors: [] });
+  const edge = { from_uid: "a", to_uid: "b", edge_type: "SUPPORTS", weight: 0.9, confidence: 0.8, props: { strength: 0.7 } };
+  await newClient().batch({ edges: [edge] });
+  expect(captured[0].url).toBe(`${BASE}/batch`);
+  expect(captured[0].body).toEqual({ edges: [edge] });
+});
+
 test("job status preserves terminal metadata, partial results and legacy responses without replay", async () => {
   const job: Job = {
     id: "job-1", title: "test run", status: "failed", created_at: 1,
