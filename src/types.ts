@@ -2213,13 +2213,25 @@ export interface GraphClearJob {
 export interface BatchRequest {
   nodes?: {
     label: string;
+    /** The type, unless `props._type` names it. */
     node_type?: string;
+    summary?: string;
+    /** 0 to 1. */
+    confidence?: number;
+    /** 0 to 1. */
+    salience?: number;
     props?: Record<string, unknown>;
   }[];
   edges?: {
     from_uid: string;
     to_uid: string;
     edge_type: string;
+    /** 0 to 1; 0.5 when omitted. */
+    weight?: number;
+    /** 0 to 1; 1 when omitted. */
+    confidence?: number;
+    /** Fields of the link type, such as `strength` on `SUPPORTS`. */
+    props?: Record<string, unknown>;
   }[];
   agent_id?: string;
 }
